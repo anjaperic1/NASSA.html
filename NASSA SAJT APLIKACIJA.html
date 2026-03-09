@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>NASSA Transport</title>
+
+<style>
+body{
+margin:0;
+font-family:'Segoe UI',sans-serif;
+background:linear-gradient(120deg,#0f2027,#203a43,#2c5364);
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+}
+
+.phone{
+width:430px;
+height:850px;
+background:#f4f6f9;
+border-radius:40px;
+box-shadow:0 25px 60px rgba(0,0,0,0.5);
+overflow:hidden;
+display:flex;
+flex-direction:column;
+}
+
+.header{
+background:linear-gradient(90deg,#1c92d2,#2c5364);
+display:flex;
+justify-content:center;
+align-items:center;
+height:80px;
+}
+
+.logo{
+height:50px;
+object-fit:contain;
+border-radius:45%;
+
+}
+
+.screen{
+padding:18px;
+flex:1;
+overflow:auto;
+}
+
+footer{
+text-align:center;
+font-size:12px;
+padding:8px;
+background:#eaeef3;
+}
+
+input{
+padding:10px;
+width:100%;
+margin-top:8px;
+border-radius:8px;
+border:1px solid #ccc;
+}
+
+button{
+padding:10px;
+border:none;
+border-radius:8px;
+background:#1c92d2;
+color:white;
+width:100%;
+margin-top:10px;
+cursor:pointer;
+}
+
+button:hover{background:#156fa8;}
+
+.card{
+background:white;
+padding:12px;
+border-radius:12px;
+margin-bottom:12px;
+box-shadow:0 5px 15px rgba(0,0,0,0.08);
+}
+
+.driver-top{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:8px;
+}
+
+.price{
+background:#137230;
+color:white;
+padding:6px 10px;
+border-radius:20px;
+font-weight:bold;
+font-size:14px;
+}
+
+.hidden{display:none;}
+
+.profile-pic{
+width:90px;
+height:90px;
+border-radius:50%;
+background:#ddd;
+margin:0 auto 10px auto;
+background-size:cover;
+background-position:center;
+cursor:pointer;
+}
+
+.loader{
+border:5px solid #f3f3f3;
+border-top:5px solid #1c92d2;
+border-radius:50%;
+width:40px;
+height:40px;
+animation:spin 1s linear infinite;
+margin:20px auto;
+}
+
+@keyframes spin{
+0%{transform:rotate(0deg);}
+100%{transform:rotate(360deg);}
+}
+
+.progress-container{
+width:100%;
+background:#ddd;
+border-radius:20px;
+margin-top:15px;
+height:20px;
+overflow:hidden;
+}
+
+.progress-bar{
+height:100%;
+width:0%;
+transition:width 0.5s ease;
+}
+
+.stars span{
+font-size:26px;
+cursor:pointer;
+color:#ccc;
+}
+
+.stars span.active{
+color:#f5b301;
+}
+</style>
+</head>
+
+<body>
+
+<div class="phone">
+
+<header class="header">
+    <img src="logo1.png" class="logo">
+</header>
+
+<!-- LOGIN -->
+<div class="screen" id="login">
+<h3>Prijava</h3>
+<input id="email" placeholder="Email">
+<input id="password" type="password" placeholder="Šifra">
+<button onclick="login()">Prijavi se</button>
+</div>
+
+<!-- HOME -->
+<div class="screen hidden" id="home">
+
+<div id="userName" style="text-align:center;font-weight:600;"></div>
+
+<div class="profile-pic" id="profilePreview" onclick="document.getElementById('fileInput').click()"></div>
+<input type="file" id="fileInput" accept="image/*" style="display:none" onchange="previewImage(event)">
+
+<h3>Pronađi prevoz</h3>
+<input id="from" placeholder="Od">
+<input id="to" placeholder="Do">
+<input type="date" id="deliveryDate">
+<button onclick="searchDrivers()">Pretraži vozače</button>
+
+<h3>Dostupni vozači</h3>
+<div id="drivers"></div>
+
+<button onclick="openTrack()">Praćenje pošiljke</button>
+
+</div>
+
+<!-- PAYMENT -->
+<div class="screen hidden" id="payment">
+<h3>Plaćanje</h3>
+
+<input id="cardName" placeholder="Ime vlasnika kartice">
+<input id="cardNumber" placeholder="1234 5678 9012 3456" maxlength="19" oninput="formatCard(this)">
+<input type="month" id="expiry">
+<input id="cvv" placeholder="CVV" maxlength="3" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+
+<button onclick="processPayment()">Plati</button>
+<div id="paymentStatus"></div>
+</div>
+
+<!-- TRACK -->
+<div class="screen hidden" id="track">
+<h3>Praćenje</h3>
+<input id="trackInput" placeholder="Broj pošiljke">
+<button onclick="track()">Pronađi</button>
+
+<div class="progress-container hidden" id="progressContainer">
+<div class="progress-bar" id="progressBar"></div>
+</div>
+
+<div id="statusText"></div>
+<div id="trackResult"></div>
+</div>
+
+<!-- RATING -->
+<div class="screen hidden" id="rating">
+<h3>Paket stigao na krajnju lokaciju</h3>
+<h4>Oceni vozača</h4>
+<div class="stars">
+<span onclick="rate(1)">★</span>
+<span onclick="rate(2)">★</span>
+<span onclick="rate(3)">★</span>
+<span onclick="rate(4)">★</span>
+<span onclick="rate(5)">★</span>
+</div>
+<button onclick="goHome()">Završi</button>
+</div>
+
+<footer>© 2025 NASSA Transport</footer>
+</div>
+
+<script>
+
+let shipments={}
+let currentFrom=""
+let currentTo=""
+
+function login(){
+let email=document.getElementById("email").value
+let pass=document.getElementById("password").value
+if(!email.includes("@") || pass.length<4){alert("Neispravni podaci");return}
+document.getElementById("userName").innerText=email.split("@")[0]
+document.getElementById("login").classList.add("hidden")
+document.getElementById("home").classList.remove("hidden")
+}
+
+function previewImage(e){
+let reader=new FileReader()
+reader.onload=function(){
+document.getElementById("profilePreview").style.backgroundImage="url('"+reader.result+"')"
+}
+reader.readAsDataURL(e.target.files[0])
+}
+
+function searchDrivers(){
+let from=document.getElementById("from").value
+let to=document.getElementById("to").value
+if(!from || !to){alert("Unesi rutu");return}
+
+currentFrom=from
+currentTo=to
+
+let drivers=[
+{name:"Marko",rating:4,price:2500},
+{name:"Stefan",rating:5,price:3200},
+{name:"Nikola",rating:3,price:2100}
+]
+
+let div=document.getElementById("drivers")
+div.innerHTML=""
+
+drivers.forEach(d=>{
+let randomTime=Math.floor(Math.random()*12)+1
+div.innerHTML+=`
+<div class="card">
+<div class="driver-top">
+<div>
+<b>${d.name}</b> ⭐ ${d.rating}/5<br>
+Polazak za ${randomTime}h
+</div>
+<div class="price">${d.price} RSD</div>
+</div>
+<button onclick="hire()">Unajmi</button>
+</div>`
+})
+}
+
+function hire(){
+document.getElementById("home").classList.add("hidden")
+document.getElementById("payment").classList.remove("hidden")
+}
+
+function formatCard(input){
+let value=input.value.replace(/\D/g,'').substring(0,16)
+let formatted=value.match(/.{1,4}/g)
+input.value=formatted?formatted.join(' '):value
+}
+
+function processPayment(){
+let status=document.getElementById("paymentStatus")
+status.innerHTML="<div class='loader'></div><p>Obrada plaćanja...</p>"
+
+setTimeout(()=>{
+let id=Math.floor(100000+Math.random()*900000)
+shipments[id]={status:0}
+alert("Uspešno! Broj pošiljke: "+id)
+goHome()
+},3000)
+}
+
+function openTrack(){
+document.getElementById("home").classList.add("hidden")
+document.getElementById("track").classList.remove("hidden")
+}
+
+function track(){
+let id=document.getElementById("trackInput").value
+if(!shipments[id]){alert("Pošiljka ne postoji");return}
+document.getElementById("progressContainer").classList.remove("hidden")
+updateStatus(id)
+}
+
+function updateStatus(id){
+let bar=document.getElementById("progressBar")
+let text=document.getElementById("statusText")
+let s=shipments[id].status
+
+if(s===0){
+bar.style.width="33%"
+bar.style.background="red"
+text.innerHTML="Paket je u "+currentFrom
+document.getElementById("trackResult").innerHTML="<button onclick='nextStatus("+id+")'>Sledeći status</button>"
+}
+else if(s===1){
+bar.style.width="66%"
+bar.style.background="orange"
+text.innerHTML="Paket je na putu između "+currentFrom+" i "+currentTo
+document.getElementById("trackResult").innerHTML="<button onclick='nextStatus("+id+")'>Sledeći status</button>"
+}
+else{
+bar.style.width="100%"
+bar.style.background="green"
+text.innerHTML="Paket je u "+currentTo
+document.getElementById("trackResult").innerHTML="<button onclick='openRating()'>Oceni vozača</button>"
+}
+}
+
+function nextStatus(id){
+if(shipments[id].status<2){
+shipments[id].status++
+updateStatus(id)
+}
+}
+
+function openRating(){
+document.getElementById("track").classList.add("hidden")
+document.getElementById("rating").classList.remove("hidden")
+}
+
+function rate(n){
+document.querySelectorAll(".stars span").forEach((s,i)=>{
+s.classList.toggle("active",i<n)
+})
+}
+
+function goHome(){
+document.querySelectorAll(".screen").forEach(s=>s.classList.add("hidden"))
+document.getElementById("home").classList.remove("hidden")
+}
+
+</script>
+
+</body>
+</html>
